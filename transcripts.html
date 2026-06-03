@@ -1,0 +1,1170 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Transcript Navigator</title>
+  <style>
+    :root {
+      --bg: #07111f;
+      --panel: rgba(16, 24, 40, 0.88);
+      --panel-2: rgba(24, 34, 58, 0.92);
+      --line: rgba(255, 255, 255, 0.08);
+      --text: #e7eefc;
+      --muted: #94a3b8;
+      --accent: #8b5cf6;
+      --accent-2: #22c55e;
+      --warn: #f59e0b;
+      --error: #ef4444;
+      --shadow: 0 18px 40px rgba(0, 0, 0, .35);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top, #16213a 0%, #07111f 50%, #02050c 100%);
+    }
+
+    body {
+      display: grid;
+      grid-template-rows: 64px 1fr 40px;
+      overflow: hidden;
+    }
+
+    header, footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 16px;
+      background: rgba(10, 16, 29, 0.86);
+      border-bottom: 1px solid var(--line);
+      backdrop-filter: blur(12px);
+    }
+
+    footer {
+      border-top: 1px solid var(--line);
+      border-bottom: 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .title {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 700;
+    }
+
+    .badge {
+      border: 1px solid rgba(139, 92, 246, .35);
+      background: rgba(139, 92, 246, .14);
+      color: #ddd6fe;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 12px;
+    }
+
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--warn);
+      box-shadow: 0 0 0 4px rgba(245, 158, 11, .15);
+    }
+
+    .dot.live {
+      background: var(--accent-2);
+      box-shadow: 0 0 0 4px rgba(34, 197, 94, .15);
+    }
+
+    main {
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .view {
+      height: 100%;
+      overflow: hidden;
+      padding: 14px;
+    }
+
+    .hidden { display: none !important; }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    .section-title {
+      margin: 0;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.02);
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: .12em;
+      color: #cbd5e1;
+    }
+
+    .grid-index {
+      display: grid;
+      gap: 14px;
+      height: 100%;
+      grid-template-rows: auto 1fr;
+    }
+
+    .index-toolbar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    input, select, button {
+      font: inherit;
+      color: var(--text);
+    }
+
+    input, select {
+      border: 1px solid rgba(255, 255, 255, .12);
+      background: rgba(255, 255, 255, .04);
+      border-radius: 12px;
+      padding: 10px 12px;
+      outline: none;
+    }
+
+    button {
+      border: 1px solid rgba(255, 255, 255, .12);
+      background: rgba(255, 255, 255, .04);
+      border-radius: 12px;
+      padding: 10px 12px;
+      cursor: pointer;
+    }
+
+    button:hover { background: rgba(255, 255, 255, .08); }
+
+    .index-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 14px;
+      align-content: start;
+      overflow: auto;
+      padding: 14px;
+    }
+
+    .session-card {
+      display: grid;
+      gap: 10px;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: linear-gradient(180deg, rgba(24, 34, 58, .92), rgba(15, 22, 38, .92));
+      cursor: pointer;
+    }
+
+    .session-card:hover {
+      outline: 1px solid rgba(139, 92, 246, .22);
+      box-shadow: 0 0 0 1px rgba(139, 92, 246, .10);
+    }
+
+    .session-name {
+      font-weight: 700;
+      word-break: break-word;
+    }
+
+    .session-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 999px;
+      padding: 4px 10px;
+      background: rgba(255, 255, 255, .05);
+      border: 1px solid rgba(255, 255, 255, .08);
+    }
+
+    .viewer-shell {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      gap: 14px;
+      height: 100%;
+      min-height: 0;
+    }
+
+    .viewer-topbar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .viewer-topbar .spacer {
+      flex: 1;
+    }
+
+    .viewer-grid {
+      display: grid;
+      grid-template-columns: 280px 1fr 320px;
+      gap: 14px;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .rail, .timeline, .meta, .file-list {
+      height: 100%;
+      overflow: auto;
+    }
+
+    .rail-item, .file-item {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--line);
+      cursor: pointer;
+    }
+
+    .rail-item:hover, .file-item:hover { background: rgba(255, 255, 255, .03); }
+
+    .rail-item.active, .file-item.active {
+      background: rgba(139, 92, 246, .18);
+      outline: 1px solid rgba(139, 92, 246, .25);
+    }
+
+    .small {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 12px;
+      word-break: break-word;
+    }
+
+    .timeline {
+      padding: 16px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .card {
+      padding: 14px;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: linear-gradient(180deg, rgba(24, 34, 58, .92), rgba(15, 22, 38, .92));
+    }
+
+    .card.active {
+      outline: 2px solid rgba(139, 92, 246, .35);
+      box-shadow: 0 0 0 1px rgba(139, 92, 246, .12), 0 0 32px rgba(139, 92, 246, .18);
+    }
+
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      padding: 4px 9px;
+      margin-left: 8px;
+      background: rgba(59, 130, 246, .14);
+      border: 1px solid rgba(59, 130, 246, .25);
+      color: #dbeafe;
+      font-size: 12px;
+    }
+
+    .message {
+      border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, .08);
+      padding: 12px 14px;
+      background: rgba(15, 23, 42, .86);
+      display: grid;
+      gap: 8px;
+    }
+
+    .message.user {
+      background: rgba(20, 78, 105, .34);
+      border-color: rgba(103, 232, 249, .18);
+    }
+
+    .message.assistant {
+      background: rgba(88, 28, 135, .30);
+      border-color: rgba(196, 181, 253, .16);
+    }
+
+    .message.system {
+      background: rgba(30, 41, 59, .92);
+    }
+
+    .message-meta {
+      color: var(--muted);
+      font-size: 12px;
+      letter-spacing: .02em;
+      text-transform: uppercase;
+    }
+
+    .message-body {
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: #e2e8f0;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .tag-stack {
+      display: grid;
+      gap: 10px;
+    }
+
+    .tag-inline {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 8px 12px;
+    }
+
+    .tag-inline .tag-body-inline {
+      color: #e2e8f0;
+      font-size: 13px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .tag-block {
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, .08);
+      padding: 10px 12px;
+      background: rgba(15, 23, 42, .88);
+    }
+
+    details.tag-block {
+      padding: 0;
+      overflow: hidden;
+    }
+
+    details.tag-block > summary {
+      list-style: none;
+      cursor: pointer;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      user-select: none;
+    }
+
+    details.tag-block > summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details.tag-block[open] > summary {
+      border-bottom: 1px solid rgba(255, 255, 255, .06);
+    }
+
+    .tag-summary-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .tag-summary-excerpt {
+      color: var(--muted);
+      font-size: 12px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 42ch;
+    }
+
+    .tag-content {
+      padding: 10px 12px 12px;
+    }
+
+    .tag-block.tag-user {
+      background: rgba(20, 78, 105, .34);
+      border-color: rgba(103, 232, 249, .18);
+    }
+
+    .tag-block.tag-assistant {
+      background: rgba(88, 28, 135, .30);
+      border-color: rgba(196, 181, 253, .16);
+    }
+
+    .tag-block.tag-system {
+      background: rgba(30, 41, 59, .92);
+    }
+
+    .tag-block.tag-timestamp {
+      background: rgba(17, 94, 89, .28);
+      border-color: rgba(45, 212, 191, .18);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+    }
+
+    .tag-block.tag-tool {
+      background: rgba(127, 29, 29, .28);
+      border-color: rgba(248, 113, 113, .18);
+    }
+
+    .tag-block.tag-generic {
+      background: rgba(15, 23, 42, .92);
+    }
+
+    .tag-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .tag-chip {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      padding: 4px 10px;
+      background: rgba(255, 255, 255, .08);
+      color: #f8fafc;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+    }
+
+    .tag-sub {
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: lowercase;
+    }
+
+    .tag-body {
+      color: #e2e8f0;
+      font-size: 14px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .image-gallery {
+      display: grid;
+      gap: 10px;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      margin-top: 10px;
+    }
+
+    .image-card {
+      display: grid;
+      gap: 8px;
+      padding: 10px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, .08);
+      background: rgba(15, 23, 42, .88);
+    }
+
+    .image-card img {
+      width: 100%;
+      height: auto;
+      max-height: 240px;
+      object-fit: contain;
+      border-radius: 10px;
+      display: block;
+      background: rgba(0, 0, 0, .2);
+    }
+
+    .image-path {
+      color: var(--muted);
+      font-size: 12px;
+      word-break: break-all;
+    }
+
+    .meta-grid {
+      display: grid;
+      gap: 12px;
+      padding: 16px;
+    }
+
+    .kv {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 12px;
+      background: rgba(255, 255, 255, .02);
+    }
+
+    .kv .k {
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 6px;
+    }
+
+    .kv .v {
+      font-size: 14px;
+      word-break: break-word;
+    }
+
+    .error {
+      color: #fecaca;
+      padding: 16px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title">
+      <div>Transcript Navigator</div>
+      <div class="badge">sessions + live stream</div>
+    </div>
+    <div class="status">
+      <span id="liveDot" class="dot"></span>
+      <span id="statusText">Connecting...</span>
+    </div>
+  </header>
+
+  <main>
+    <section id="indexView" class="view">
+      <div class="grid-index">
+        <div class="panel">
+          <h2 class="section-title">Sessions</h2>
+          <div class="index-toolbar" style="padding:14px 16px;">
+            <input id="searchInput" placeholder="Search session..." style="min-width:240px; flex:1;" />
+            <button id="refreshIndexBtn">Refresh</button>
+          </div>
+        </div>
+        <div id="sessionList" class="index-list"></div>
+      </div>
+    </section>
+
+    <section id="sessionView" class="view hidden">
+      <div class="viewer-shell">
+        <div class="panel" style="padding:14px 16px;">
+          <div class="viewer-topbar">
+            <button id="backBtn">← Sessions</button>
+            <div class="chip" id="sessionChip">-</div>
+            <div class="chip" id="fileChip">-</div>
+            <select id="fileSelect"></select>
+            <div class="spacer"></div>
+            <button id="autoScrollBtn">Auto-scroll: ON</button>
+            <button id="pauseBtn">Pause</button>
+          </div>
+        </div>
+
+        <div class="viewer-grid">
+          <section class="panel">
+            <h2 class="section-title">Files in session</h2>
+            <div id="fileList" class="file-list"></div>
+          </section>
+
+          <section class="panel">
+            <h2 class="section-title">Timeline</h2>
+            <div id="timeline" class="timeline"></div>
+          </section>
+
+          <aside class="panel">
+            <h2 class="section-title">Metadata</h2>
+            <div class="meta">
+              <div class="meta-grid">
+                <div class="kv"><div class="k">Session</div><div class="v" id="metaSession">-</div></div>
+                <div class="kv"><div class="k">Session Path</div><div class="v" id="metaSessionPath">-</div></div>
+                <div class="kv"><div class="k">Selected File</div><div class="v" id="metaPath">-</div></div>
+                <div class="kv"><div class="k">Event Count</div><div class="v" id="metaCount">0</div></div>
+                <div class="kv"><div class="k">Last Event ID</div><div class="v" id="metaLastId">-</div></div>
+                <div class="kv"><div class="k">Updated At</div><div class="v" id="metaUpdated">-</div></div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div id="footerText">Idle</div>
+    <div id="footerHint">Open /transcripts to browse sessions</div>
+  </footer>
+
+  <script>
+    const params = new URLSearchParams(location.search);
+    const sessionParam = params.get('session');
+    const pathParam = params.get('path');
+
+    const indexView = document.getElementById('indexView');
+    const sessionView = document.getElementById('sessionView');
+    const sessionList = document.getElementById('sessionList');
+    const searchInput = document.getElementById('searchInput');
+    const refreshIndexBtn = document.getElementById('refreshIndexBtn');
+    const backBtn = document.getElementById('backBtn');
+    const fileList = document.getElementById('fileList');
+    const fileSelect = document.getElementById('fileSelect');
+    const timeline = document.getElementById('timeline');
+
+    const liveDot = document.getElementById('liveDot');
+    const statusText = document.getElementById('statusText');
+    const footerText = document.getElementById('footerText');
+    const footerHint = document.getElementById('footerHint');
+
+    const sessionChip = document.getElementById('sessionChip');
+    const fileChip = document.getElementById('fileChip');
+    const sessionSession = document.getElementById('metaSession');
+    const sessionPath = document.getElementById('metaSessionPath');
+    const metaPath = document.getElementById('metaPath');
+    const metaCount = document.getElementById('metaCount');
+    const metaLastId = document.getElementById('metaLastId');
+    const metaUpdated = document.getElementById('metaUpdated');
+
+    const autoScrollBtn = document.getElementById('autoScrollBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+
+    const state = {
+      sessions: [],
+      sessionDetail: null,
+      selectedPath: pathParam || null,
+      events: new Map(),
+      source: null,
+      paused: false,
+      autoScroll: true,
+      activeId: null,
+      currentFile: null,
+    };
+
+    function setStatus(text, live = false) {
+      statusText.textContent = text;
+      liveDot.classList.toggle('live', live);
+    }
+
+    function formatTime(value) {
+      if (!value) return '-';
+      try {
+        return new Date(value).toLocaleString();
+      } catch {
+        return String(value);
+      }
+    }
+
+    function eventTime(ev) {
+      const payload = ev?.payload || {};
+      return ev?.ts
+        || payload.ts
+        || payload.timestamp
+        || payload.message?.ts
+        || payload.message?.timestamp
+        || payload.created_at
+        || payload.createdAt
+        || null;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+    }
+
+    function roleClass(type) {
+      const v = String(type || '').toLowerCase();
+      if (v.includes('user')) return 'user';
+      if (v.includes('assistant')) return 'assistant';
+      return 'system';
+    }
+
+    function collectText(value) {
+      if (!value) return '';
+      if (typeof value === 'string') return value.trim();
+      if (Array.isArray(value)) {
+        return value.map(collectText).filter(Boolean).join(' ').trim();
+      }
+      if (typeof value === 'object') {
+        if (typeof value.text === 'string') return value.text.trim();
+        if (typeof value.content !== 'undefined') return collectText(value.content);
+        if (typeof value.message !== 'undefined') return collectText(value.message);
+        if (typeof value.output !== 'undefined') return collectText(value.output);
+        if (typeof value.result !== 'undefined') return collectText(value.result);
+        if (typeof value.description === 'string') return value.description.trim();
+        if (typeof value.summary === 'string') return value.summary.trim();
+      }
+      return '';
+    }
+
+    function formatSpeaker(ev) {
+      const payload = ev.payload || {};
+      return payload.role
+        || payload.message?.role
+        || payload.author?.role
+        || payload.type
+        || ev.type
+        || 'event';
+    }
+
+    function extractReadableContent(payload) {
+      const candidates = [
+        collectText(payload.message),
+        collectText(payload.content),
+        collectText(payload.text),
+        collectText(payload.output),
+        collectText(payload.result),
+        collectText(payload.response),
+        collectText(payload.data),
+      ].filter(Boolean);
+
+      const picked = candidates[0] || '';
+      if (picked) return picked;
+
+      if (payload.name || payload.title || payload.model || payload.tool_name) {
+        return [
+          payload.name ? `Name: ${payload.name}` : '',
+          payload.title ? `Title: ${payload.title}` : '',
+          payload.model ? `Model: ${payload.model}` : '',
+          payload.tool_name ? `Tool: ${payload.tool_name}` : '',
+        ].filter(Boolean).join('\n');
+      }
+
+      return 'No readable text in this event.';
+    }
+
+    function summarizeFields(payload) {
+      const fields = [];
+      const keys = ['name', 'title', 'model', 'tool_name', 'tool', 'type'];
+      for (const key of keys) {
+        if (payload?.[key]) fields.push(`${key}: ${String(payload[key])}`);
+      }
+      return fields.join(' · ');
+    }
+
+    function parseTaggedSections(text) {
+      const input = String(text || '').replace(/\r\n/g, '\n').trim();
+      if (!input) return [];
+
+      const tagRe = /<([a-zA-Z0-9_-]+)>([\s\S]*?)<\/\1>/g;
+      const parts = [];
+      let lastIndex = 0;
+      let match;
+
+      while ((match = tagRe.exec(input)) !== null) {
+        if (match.index > lastIndex) {
+          const textChunk = input.slice(lastIndex, match.index).trim();
+          if (textChunk) parts.push({ kind: 'text', text: textChunk });
+        }
+
+        parts.push({
+          kind: 'tag',
+          tag: match[1],
+          text: match[2].trim(),
+        });
+        lastIndex = tagRe.lastIndex;
+      }
+
+      const tail = input.slice(lastIndex).trim();
+      if (tail) parts.push({ kind: 'text', text: tail });
+
+      if (parts.length === 0) {
+        return [{ kind: 'text', text: input }];
+      }
+
+      return parts;
+    }
+
+    function tagTone(tag) {
+      const key = String(tag || '').toLowerCase();
+      if (key.includes('user')) return 'user';
+      if (key.includes('assistant')) return 'assistant';
+      if (key.includes('system')) return 'system';
+      if (key.includes('timestamp')) return 'timestamp';
+      if (key.includes('tool')) return 'tool';
+      return 'generic';
+    }
+
+    function tagTitle(tag) {
+      return String(tag || '')
+        .replace(/[_-]+/g, ' ')
+        .replace(/\b\w/g, (m) => m.toUpperCase())
+        .trim();
+    }
+
+    function extractImagePaths(text) {
+      const input = String(text || '');
+      const matches = [...input.matchAll(/(?:^|\s)(\/[^\s]+?\.(?:png|jpe?g|webp|gif))(?:\s|$)/gi)];
+      return [...new Set(matches.map((m) => m[1]))];
+    }
+
+    function renderImageGallery(text) {
+      const paths = extractImagePaths(text);
+      if (paths.length === 0) return '';
+
+      return `
+        <div class="image-gallery">
+          ${paths.map((filePath) => `
+            <a class="image-card" href="/transcripts/file?path=${encodeURIComponent(filePath)}" target="_blank" rel="noreferrer">
+              <img src="/transcripts/file?path=${encodeURIComponent(filePath)}" alt="${escapeHtml(filePath)}" loading="lazy" />
+              <div class="image-path">${escapeHtml(filePath)}</div>
+            </a>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function renderStructuredBody(payload) {
+      const source = extractReadableContent(payload || {});
+      const parts = parseTaggedSections(source);
+
+      if (parts.length === 0) {
+        return `<div class="message-body">${escapeHtml(source)}</div>`;
+      }
+
+      return parts.map((part) => {
+        if (part.kind === 'tag') {
+          const tone = tagTone(part.tag);
+          const body = escapeHtml(part.text).replace(/\n/g, '<br />');
+          const excerpt = escapeHtml(part.text.slice(0, 90).replace(/\s+/g, ' ').trim());
+          const images = renderImageGallery(part.text);
+
+          if (tone === 'timestamp') {
+            return '';
+          }
+
+          return `
+            <details class="tag-block tag-${tone}" open>
+              <summary>
+                <div class="tag-summary-left">
+                  <span class="tag-chip">${escapeHtml(tagTitle(part.tag))}</span>
+                  <span class="tag-sub">${escapeHtml(part.tag)}</span>
+                </div>
+                <span class="tag-summary-excerpt">${excerpt || 'Click to collapse'}</span>
+              </summary>
+              <div class="tag-content">
+                <div class="tag-body">${body}</div>
+                ${images}
+              </div>
+            </details>
+          `;
+        }
+
+        return `
+          <details class="tag-block tag-generic" open>
+            <summary>
+              <div class="tag-summary-left">
+                <span class="tag-chip">Text</span>
+                <span class="tag-sub">plain</span>
+              </div>
+              <span class="tag-summary-excerpt">${escapeHtml(part.text.slice(0, 90).replace(/\s+/g, ' ').trim()) || 'Click to collapse'}</span>
+            </summary>
+            <div class="tag-content">
+              <div class="tag-body">${escapeHtml(part.text).replace(/\n/g, '<br />')}</div>
+              ${renderImageGallery(part.text)}
+            </div>
+          </details>
+        `;
+      }).join('');
+    }
+
+    function scrollBottom() {
+      if (state.autoScroll) {
+        timeline.scrollTop = timeline.scrollHeight;
+      }
+    }
+
+    function setView() {
+      const inSession = Boolean(sessionParam);
+      indexView.classList.toggle('hidden', inSession);
+      sessionView.classList.toggle('hidden', !inSession);
+      footerHint.textContent = inSession
+        ? 'Click a file to switch transcript'
+        : 'Open a session to watch live events';
+    }
+
+    function updateFooter(label) {
+      footerText.textContent = label;
+    }
+
+    async function fetchSessions() {
+      const res = await fetch('/transcripts.json');
+      if (!res.ok) throw new Error(`Failed to load sessions: ${res.status}`);
+      const data = await res.json();
+      state.sessions = data.sessions || [];
+      renderSessions();
+    }
+
+    function renderSessions() {
+      const query = searchInput.value.trim().toLowerCase();
+      const items = state.sessions.filter((session) => {
+        const haystack = [
+          session.niceName,
+          session.session,
+          session.root,
+          session.mainPath,
+          session.fileCount,
+          session.eventCount,
+        ].join(' ').toLowerCase();
+        return !query || haystack.includes(query);
+      });
+
+      sessionList.innerHTML = '';
+
+      if (items.length === 0) {
+        sessionList.innerHTML = '<div class="panel error">No sessions found.</div>';
+        return;
+      }
+
+      for (const session of items) {
+        const card = document.createElement('article');
+        card.className = 'session-card';
+        card.innerHTML = `
+          <div class="session-name">${escapeHtml(session.niceName || session.session)}</div>
+          <div class="session-meta">
+            <span class="chip">${escapeHtml(session.session)}</span>
+            <span class="chip">${session.fileCount} files</span>
+            <span class="chip">${session.eventCount} events</span>
+            <span class="chip">${escapeHtml(formatTime(session.updatedAt))}</span>
+          </div>
+          <div class="small">${escapeHtml(session.mainPath || session.files?.[0]?.path || '')}</div>
+        `;
+        card.addEventListener('click', () => {
+          location.href = `/transcripts?session=${encodeURIComponent(session.session)}`;
+        });
+        sessionList.appendChild(card);
+      }
+    }
+
+    async function loadSessionDetail() {
+      if (!sessionParam) return;
+
+      const res = await fetch(`/transcripts/session.json?session=${encodeURIComponent(sessionParam)}`);
+      if (!res.ok) throw new Error(`Failed to load session: ${res.status}`);
+      state.sessionDetail = await res.json();
+
+      populateSessionView();
+
+      const initial = state.selectedPath || state.sessionDetail.mainPath || state.sessionDetail.files?.[0]?.path;
+      if (!initial) {
+        setStatus('No transcript files', false);
+        updateFooter('No transcript files in session');
+        return;
+      }
+
+      openTranscript(initial, true);
+    }
+
+    function populateSessionView() {
+      const detail = state.sessionDetail;
+      if (!detail) return;
+
+      sessionChip.textContent = detail.niceName || detail.session;
+      fileChip.textContent = detail.mainPath || detail.files?.[0]?.path || '-';
+      sessionSession.textContent = detail.session;
+      sessionPath.textContent = detail.sessionPath;
+      metaUpdated.textContent = formatTime(detail.updatedAt);
+
+      fileSelect.innerHTML = '';
+      fileList.innerHTML = '';
+
+      for (const file of detail.files || []) {
+        const option = document.createElement('option');
+        option.value = file.path;
+        option.textContent = file.niceName ? `${file.niceName} · ${file.path}` : file.path;
+        fileSelect.appendChild(option);
+
+        const item = document.createElement('div');
+        item.className = 'file-item' + (state.selectedPath === file.path ? ' active' : '');
+        item.innerHTML = `
+          <div>${escapeHtml(file.niceName || file.fileName)}</div>
+          <div class="small">${escapeHtml(file.session)}</div>
+          <div class="small">${escapeHtml(file.path)}</div>
+        `;
+        item.addEventListener('click', () => openTranscript(file.path));
+        fileList.appendChild(item);
+      }
+    }
+
+    function renderEvents() {
+      timeline.innerHTML = '';
+      const items = [...state.events.values()].sort((a, b) => a.id - b.id);
+
+      for (const ev of items) {
+        const card = document.createElement('article');
+        card.className = 'card' + (state.activeId === ev.id ? ' active' : '');
+        const speaker = formatSpeaker(ev);
+        const bodyHtml = renderStructuredBody(ev.payload || {});
+        const summary = summarizeFields(ev.payload || {});
+
+        card.innerHTML = `
+          <div class="card-head">
+            <div>
+              <strong>#${ev.id}</strong>
+              <span class="pill">${escapeHtml(ev.type || 'unknown')}</span>
+              <span class="pill">${escapeHtml(speaker)}</span>
+            </div>
+            <div>${escapeHtml(formatTime(eventTime(ev)))}</div>
+          </div>
+          <div class="message ${escapeHtml(roleClass(speaker))}">
+            <div class="message-meta">${escapeHtml(summary || 'live event')}</div>
+            <div class="tag-stack">${bodyHtml}</div>
+          </div>
+        `;
+
+        card.addEventListener('click', () => {
+          state.activeId = ev.id;
+          renderEvents();
+        });
+
+        timeline.appendChild(card);
+      }
+
+      metaCount.textContent = String(items.length);
+      metaLastId.textContent = items.at(-1)?.id ?? '-';
+      scrollBottom();
+    }
+
+    function setActivePath(pathValue) {
+      state.selectedPath = pathValue;
+      const next = new URL(location.href);
+      next.searchParams.set('session', sessionParam);
+      next.searchParams.set('path', pathValue);
+      history.replaceState({}, '', next);
+    }
+
+    function openTranscript(pathValue, initial = false) {
+      if (!sessionParam || !pathValue) return;
+
+      const nextPath = pathValue;
+      if (!initial) {
+        setActivePath(nextPath);
+      }
+
+      state.selectedPath = nextPath;
+      state.currentFile = nextPath;
+      state.events.clear();
+      state.activeId = null;
+      fileChip.textContent = nextPath;
+      metaPath.textContent = nextPath;
+
+      fileSelect.value = nextPath;
+      [...fileList.children].forEach((child) => {
+        child.classList.toggle('active', child.querySelector('.small')?.textContent === nextPath);
+      });
+
+      if (state.source) state.source.close();
+
+      setStatus(`Loading ${nextPath}...`, false);
+      updateFooter(`Watching ${nextPath}`);
+
+      state.source = new EventSource(`/transcripts/stream?path=${encodeURIComponent(nextPath)}`);
+
+      state.source.addEventListener('snapshot', (event) => {
+        const data = JSON.parse(event.data);
+        state.events.clear();
+        for (const item of data.events || []) {
+          state.events.set(item.id, item);
+        }
+        metaPath.textContent = data.path || nextPath;
+        setStatus('Live', true);
+        updateFooter(`Snapshot ${data.eventCount || state.events.size} events`);
+        renderEvents();
+      });
+
+      state.source.addEventListener('append', (event) => {
+        if (state.paused) return;
+        const data = JSON.parse(event.data);
+        state.events.set(data.id, data);
+        state.activeId = data.id;
+        metaPath.textContent = data.path || nextPath;
+        setStatus('Live', true);
+        updateFooter(`Last event #${data.id}`);
+        renderEvents();
+      });
+
+      state.source.addEventListener('meta', (event) => {
+        const data = JSON.parse(event.data);
+        metaCount.textContent = data.eventCount ?? state.events.size;
+        metaLastId.textContent = data.lastEventId ?? '-';
+      });
+
+      state.source.addEventListener('heartbeat', () => {
+        if (!state.paused) setStatus('Live', true);
+      });
+
+      state.source.addEventListener('error', (event) => {
+        setStatus('Disconnected', false);
+        updateFooter('Stream error');
+      });
+
+      state.source.addEventListener('done', () => {
+        setStatus('Done', false);
+        updateFooter('Stream closed');
+        state.source.close();
+      });
+    }
+
+    searchInput.addEventListener('input', renderSessions);
+    refreshIndexBtn.addEventListener('click', fetchSessions);
+    backBtn.addEventListener('click', () => { location.href = '/transcripts'; });
+
+    fileSelect.addEventListener('change', () => {
+      openTranscript(fileSelect.value);
+    });
+
+    autoScrollBtn.addEventListener('click', () => {
+      state.autoScroll = !state.autoScroll;
+      autoScrollBtn.textContent = `Auto-scroll: ${state.autoScroll ? 'ON' : 'OFF'}`;
+      if (state.autoScroll) scrollBottom();
+    });
+
+    pauseBtn.addEventListener('click', () => {
+      state.paused = !state.paused;
+      pauseBtn.textContent = state.paused ? 'Resume' : 'Pause';
+      setStatus(state.paused ? 'Paused' : 'Live', !state.paused);
+      updateFooter(state.paused ? 'Updates paused' : 'Updates resumed');
+    });
+
+    async function boot() {
+      setView();
+      try {
+        await fetchSessions();
+        if (sessionParam) {
+          indexView.classList.add('hidden');
+          sessionView.classList.remove('hidden');
+          await loadSessionDetail();
+        } else {
+          setStatus('Browse sessions', false);
+          updateFooter('Choose a session to inspect');
+        }
+      } catch (err) {
+        setStatus('Error', false);
+        footerText.textContent = err.message || 'Failed to load data';
+        if (sessionParam) {
+          timeline.innerHTML = `<div class="error">${escapeHtml(err.message || String(err))}</div>`;
+        } else {
+          sessionList.innerHTML = `<div class="error">${escapeHtml(err.message || String(err))}</div>`;
+        }
+      }
+    }
+
+    boot();
+  </script>
+</body>
+</html>

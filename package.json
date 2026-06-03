@@ -1,0 +1,16 @@
+{
+  "name": "cursor-transcript-viewer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Transcript browser and live viewer for Cursor transcript logs.",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

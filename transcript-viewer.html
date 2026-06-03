@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Transcript Viewer</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --panel: #111a2e;
+      --panel-2: #16213a;
+      --line: rgba(255,255,255,0.08);
+      --text: #e7eefc;
+      --muted: #94a3b8;
+      --accent: #7c3aed;
+      --accent-2: #22c55e;
+      --warn: #f59e0b;
+      --error: #ef4444;
+      --code: #0f172a;
+      --shadow: 0 18px 40px rgba(0,0,0,.35);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: radial-gradient(circle at top, #111a2e 0%, #0b1220 55%, #050816 100%);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    body {
+      display: grid;
+      grid-template-rows: 64px 1fr 32px;
+      overflow: hidden;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(17,26,46,0.85);
+      backdrop-filter: blur(14px);
+    }
+
+    .title {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 700;
+      letter-spacing: .2px;
+    }
+
+    .badge {
+      font-size: 12px;
+      color: #c4b5fd;
+      border: 1px solid rgba(124,58,237,.35);
+      background: rgba(124,58,237,.14);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--warn);
+      box-shadow: 0 0 0 4px rgba(245,158,11,.15);
+    }
+
+    .dot.live {
+      background: var(--accent-2);
+      box-shadow: 0 0 0 4px rgba(34,197,94,.15);
+    }
+
+    main {
+      display: grid;
+      grid-template-columns: 280px 1fr 320px;
+      gap: 14px;
+      padding: 14px;
+      overflow: hidden;
+    }
+
+    .panel {
+      background: rgba(17,26,46,0.88);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    .panel h2 {
+      margin: 0;
+      padding: 14px 16px;
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: .12em;
+      color: #cbd5e1;
+      border-bottom: 1px solid var(--line);
+      background: rgba(255,255,255,0.02);
+    }
+
+    .rail, .content, .meta {
+      height: calc(100% - 49px);
+      overflow: auto;
+    }
+
+    .rail-item {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--line);
+      cursor: pointer;
+    }
+
+    .rail-item:hover { background: rgba(255,255,255,0.03); }
+    .rail-item.active {
+      background: rgba(124,58,237,.18);
+      outline: 1px solid rgba(124,58,237,.25);
+    }
+
+    .rail-item .small {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 4px;
+    }
+
+    .rail-item .type {
+      font-weight: 650;
+      margin-bottom: 2px;
+      font-size: 14px;
+    }
+
+    .timeline {
+      padding: 16px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .card {
+      background: linear-gradient(180deg, rgba(22,33,58,0.96), rgba(16,24,40,0.96));
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 14px;
+      position: relative;
+    }
+
+    .card.active {
+      outline: 2px solid rgba(124,58,237,.35);
+      box-shadow: 0 0 0 1px rgba(124,58,237,.12), 0 0 32px rgba(124,58,237,.18);
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .pill {
+      font-size: 12px;
+      color: #dbeafe;
+      background: rgba(59,130,246,.14);
+      border: 1px solid rgba(59,130,246,.25);
+      padding: 4px 9px;
+      border-radius: 999px;
+    }
+
+    .role-assistant { color: #86efac; }
+    .role-user { color: #fcd34d; }
+    .role-system { color: #93c5fd; }
+
+    pre {
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      margin: 0;
+      padding: 12px;
+      background: rgba(15,23,42,.85);
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,.06);
+      color: #e2e8f0;
+      overflow: auto;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .meta-grid {
+      display: grid;
+      gap: 12px;
+      padding: 16px;
+    }
+
+    .kv {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 12px;
+      background: rgba(255,255,255,0.02);
+    }
+
+    .kv .k {
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 6px;
+    }
+
+    .kv .v {
+      font-size: 14px;
+      word-break: break-word;
+    }
+
+    footer {
+      border-top: 1px solid var(--line);
+      background: rgba(17,26,46,0.75);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .controls {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    button {
+      appearance: none;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.04);
+      color: var(--text);
+      padding: 8px 11px;
+      border-radius: 10px;
+      cursor: pointer;
+      font: inherit;
+    }
+
+    button:hover {
+      background: rgba(255,255,255,.08);
+    }
+
+    .error {
+      color: #fecaca;
+      padding: 12px 16px;
+    }
+
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title">
+      <div>Transcript Viewer</div>
+      <div class="badge">SSE realtime</div>
+    </div>
+    <div class="status">
+      <span id="liveDot" class="dot"></span>
+      <span id="statusText">Connecting...</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel">
+      <h2>Events</h2>
+      <div id="rail" class="rail"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Timeline</h2>
+      <div id="content" class="content">
+        <div class="timeline" id="timeline"></div>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <h2>Metadata</h2>
+      <div class="meta">
+        <div class="meta-grid">
+          <div class="kv">
+            <div class="k">Transcript ID</div>
+            <div class="v" id="metaTranscriptId">-</div>
+          </div>
+          <div class="kv">
+            <div class="k">File</div>
+            <div class="v" id="metaFile">-</div>
+          </div>
+          <div class="kv">
+            <div class="k">Event Count</div>
+            <div class="v" id="metaCount">0</div>
+          </div>
+          <div class="kv">
+            <div class="k">Last Event ID</div>
+            <div class="v" id="metaLastId">-</div>
+          </div>
+          <div class="kv">
+            <div class="k">Connected At</div>
+            <div class="v" id="metaConnectedAt">-</div>
+          </div>
+          <div class="kv">
+            <div class="k">Raw Mode</div>
+            <div class="v">Click event card to inspect raw JSON</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <footer>
+    <div id="footerLeft">Idle</div>
+    <div class="controls">
+      <button id="btnScroll">Auto-scroll: ON</button>
+      <button id="btnPause">Pause</button>
+      <button id="btnRaw">Raw: OFF</button>
+    </div>
+  </footer>
+
+  <script>
+    const transcriptId = new URLSearchParams(location.search).get('id') || 'latest';
+    const rail = document.getElementById('rail');
+    const timeline = document.getElementById('timeline');
+    const content = document.getElementById('content');
+
+    const liveDot = document.getElementById('liveDot');
+    const statusText = document.getElementById('statusText');
+    const footerLeft = document.getElementById('footerLeft');
+
+    const metaTranscriptId = document.getElementById('metaTranscriptId');
+    const metaFile = document.getElementById('metaFile');
+    const metaCount = document.getElementById('metaCount');
+    const metaLastId = document.getElementById('metaLastId');
+    const metaConnectedAt = document.getElementById('metaConnectedAt');
+
+    const btnScroll = document.getElementById('btnScroll');
+    const btnPause = document.getElementById('btnPause');
+    const btnRaw = document.getElementById('btnRaw');
+
+    let source = null;
+    let paused = false;
+    let autoScroll = true;
+    let rawMode = false;
+    let connectedAt = new Date().toISOString();
+    let selectedId = null;
+    const events = new Map();
+
+    function setStatus(text, live = false) {
+      statusText.textContent = text;
+      liveDot.classList.toggle('live', live);
+    }
+
+    function scrollBottom() {
+      if (autoScroll) content.scrollTop = content.scrollHeight;
+    }
+
+    function fmtTs(ts) {
+      if (!ts) return '-';
+      try {
+        return new Date(ts).toLocaleString();
+      } catch {
+        return ts;
+      }
+    }
+
+    function renderRail() {
+      rail.innerHTML = '';
+      const items = [...events.values()].sort((a, b) => a.id - b.id);
+
+      for (const ev of items) {
+        const el = document.createElement('div');
+        el.className = 'rail-item' + (selectedId === ev.id ? ' active' : '');
+        el.dataset.id = ev.id;
+        el.innerHTML = `
+          <div class="type">#${ev.id} · ${escapeHtml(ev.type || 'unknown')}</div>
+          <div class="small">${escapeHtml(fmtTs(ev.ts))}</div>
+        `;
+        el.addEventListener('click', () => {
+          selectedId = ev.id;
+          renderAll();
+          const card = document.querySelector(`[data-card-id="${ev.id}"]`);
+          card?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
+        rail.appendChild(el);
+      }
+    }
+
+    function renderTimeline() {
+      timeline.innerHTML = '';
+      const items = [...events.values()].sort((a, b) => a.id - b.id);
+
+      for (const ev of items) {
+        const card = document.createElement('article');
+        card.className = 'card' + (selectedId === ev.id ? ' active' : '');
+        card.dataset.cardId = ev.id;
+
+        const payload = rawMode
+          ? ev.raw
+          : JSON.stringify(ev.payload, null, 2);
+
+        card.innerHTML = `
+          <div class="card-head">
+            <div>
+              <strong>#${ev.id}</strong>
+              <span class="pill role-${roleClass(ev.type)}">${escapeHtml(ev.type || 'unknown')}</span>
+            </div>
+            <div>${escapeHtml(fmtTs(ev.ts))}</div>
+          </div>
+          <pre>${escapeHtml(payload)}</pre>
+        `;
+
+        card.addEventListener('click', () => {
+          selectedId = ev.id;
+          renderAll();
+        });
+
+        timeline.appendChild(card);
+      }
+    }
+
+    function renderMeta(meta = {}) {
+      metaTranscriptId.textContent = meta.transcriptId || transcriptId;
+      metaFile.textContent = meta.file || '-';
+      metaCount.textContent = meta.eventCount ?? events.size;
+      metaLastId.textContent = meta.lastEventId ?? '-';
+      metaConnectedAt.textContent = connectedAt;
+    }
+
+    function renderAll(meta = {}) {
+      renderRail();
+      renderTimeline();
+      renderMeta(meta);
+      scrollBottom();
+    }
+
+    function upsertEvent(ev) {
+      events.set(ev.id, ev);
+      footerLeft.textContent = `Last event #${ev.id}`;
+      renderAll({
+        transcriptId,
+        file: currentFile,
+        eventCount: events.size,
+        lastEventId: ev.id,
+      });
+    }
+
+    let currentFile = '-';
+
+    function connect() {
+      if (source) source.close();
+
+      setStatus('Connecting...', false);
+      source = new EventSource(`/transcripts/${encodeURIComponent(transcriptId)}/stream`);
+
+      source.addEventListener('snapshot', (e) => {
+        const data = JSON.parse(e.data);
+        events.clear();
+        currentFile = data.file || currentFile;
+        for (const item of data.events || []) {
+          events.set(item.id, item);
+        }
+        connectedAt = new Date().toISOString();
+        setStatus('Live', true);
+        footerLeft.textContent = 'Snapshot loaded';
+        renderAll({
+          transcriptId: data.transcriptId,
+          file: data.file,
+          eventCount: data.eventCount,
+          lastEventId: data.events?.length ? data.events[data.events.length - 1].id : null,
+        });
+      });
+
+      source.addEventListener('append', (e) => {
+        if (paused) return;
+        const data = JSON.parse(e.data);
+        currentFile = data.file || currentFile;
+        upsertEvent(data);
+        setStatus('Live', true);
+      });
+
+      source.addEventListener('meta', (e) => {
+        const data = JSON.parse(e.data);
+        currentFile = data.file || currentFile;
+        renderMeta(data);
+      });
+
+      source.addEventListener('heartbeat', () => {
+        if (!paused) setStatus('Live', true);
+      });
+
+      source.addEventListener('error', (e) => {
+        setStatus('Disconnected', false);
+        footerLeft.textContent = 'Stream error';
+      });
+
+      source.addEventListener('done', () => {
+        setStatus('Done', false);
+        footerLeft.textContent = 'Stream done';
+        source.close();
+      });
+    }
+
+    btnScroll.addEventListener('click', () => {
+      autoScroll = !autoScroll;
+      btnScroll.textContent = `Auto-scroll: ${autoScroll ? 'ON' : 'OFF'}`;
+      if (autoScroll) scrollBottom();
+    });
+
+    btnPause.addEventListener('click', () => {
+      paused = !paused;
+      btnPause.textContent = paused ? 'Resume' : 'Pause';
+      setStatus(paused ? 'Paused' : 'Live', !paused);
+      footerLeft.textContent = paused ? 'Paused updates' : 'Updates resumed';
+    });
+
+    btnRaw.addEventListener('click', () => {
+      rawMode = !rawMode;
+      btnRaw.textContent = `Raw: ${rawMode ? 'ON' : 'OFF'}`;
+      renderAll();
+    });
+
+    function roleClass(type) {
+      if (!type) return 'system';
+      if (String(type).toLowerCase().includes('user')) return 'user';
+      if (String(type).toLowerCase().includes('assistant')) return 'assistant';
+      return 'system';
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+    }
+
+    connect();
+  </script>
+</body>
+</html>
